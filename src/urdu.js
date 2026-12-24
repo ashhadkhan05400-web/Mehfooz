@@ -69,7 +69,7 @@ Life in danger? Call|جان خطرے میں ہو تو کال کریں
 or Edhi|یا ایدھی
 Sent. The medical team will contact you.|بھیج دیا گیا۔ طبی ٹیم آپ سے رابطہ کرے گی۔
 Add a valid phone and your location|درست فون نمبر اور لوکیشن درج کریں`;
-const map = Object.fromEntries(D.split('\\n').map(l => l.split('|')));
+const map = Object.fromEntries(D.split('\n').map(l => l.split('|')));
 export const urdu = localStorage.lang === 'ur';
 export const t = s => (urdu && map[String(s).trim()]) || s;
 export function startUrdu() {
@@ -81,5 +81,6 @@ export function startUrdu() {
     if (n.placeholder) set(n, 'placeholder');
     n.childNodes.forEach(walk);
   };
+  walk(document.body);
   new MutationObserver(() => walk(document.body)).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
 }

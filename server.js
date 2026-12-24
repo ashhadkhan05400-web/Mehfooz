@@ -6,9 +6,12 @@ const app = express();
 app.use(express.json({ limit: '8mb' }));
 app.use(express.static('dist'));
 const PIN = process.env.TEAM_PIN || '1234';
-const db = fs.existsSync('data.json') ? JSON.parse(fs.readFileSync('data.json')) : { requests: [], donors: [], ambulances: [] };
+const pt = (name, lat, lng) => ({ name, lat, lng });
+const HOSPITALS = [pt('Jinnah Hospital (JPMC)', 24.8517, 67.0447), pt('Civil Hospital Karachi', 24.859, 67.0105), pt('Aga Khan University Hospital', 24.892, 67.0748), pt('Liaquat National Hospital', 24.8916, 67.068), pt('Indus Hospital, Korangi', 24.821, 67.115), pt('Abbasi Shaheed Hospital', 24.9207, 67.0308)].map((h, i) => ({ ...h, id: `h${i + 1}` }));
+const db = fs.existsSync('data.json') ? JSON.parse(fs.readFileSync('data.json')) : { requests: [], donors: [], ambulances: [], hospitals: [] };
+db.hospitals = db.hospitals?.length ? db.hospitals : HOSPITALS;
 const live = new Set();
-const COLS = ['requests', 'donors', 'ambulances'];
+const COLS = ['requests', 'donors', 'ambulances', 'hospitals'];
 let mongo, queue = Promise.resolve();
 const store = async () => {
   for (const c of COLS) if (db[c].length) await mongo.collection(c).bulkWrite(db[c].map(x => ({ replaceOne: { filter: { id: x.id }, replacement: { ...x, _id: x.id }, upsert: true } })));
@@ -39,8 +42,6 @@ const loc = b => ({ lat: Number(b.lat) || null, lng: Number(b.lng) || null });
 const coarse = v => v && Math.round(v * 100) / 100;
 const REWARDS = [{ id: 'tee', name: 'Mehfooz T-shirt', cost: 200 }, { id: 'check', name: 'Health check voucher', cost: 300 }, { id: 'kit', name: 'First aid kit', cost: 500 }];
 
-const pt = (name, lat, lng) => ({ name, lat, lng });
-const HOSPITALS = [pt('Jinnah Hospital (JPMC)', 24.8517, 67.0447), pt('Civil Hospital Karachi', 24.859, 67.0105), pt('Aga Khan University Hospital', 24.892, 67.0748), pt('Liaquat National Hospital', 24.8916, 67.068), pt('Indus Hospital, Korangi', 24.821, 67.115), pt('Abbasi Shaheed Hospital', 24.9207, 67.0308)];
 const HELPLINES = [['Edhi Ambulance', '115'], ['Chhipa Ambulance', '1020'], ['Rescue 1122', '1122']];
 const UNITS = [pt('Demo unit, Gulshan', 24.918, 67.097), pt('Demo unit, Saddar', 24.856, 67.022), pt('Demo unit, North Nazimabad', 24.942, 67.045)].map(a => ({ ...a, demo: true }));
 const SAMPLE = [['Sample Ali', 'O+', 24.92, 67.09, 6], ['Sample Sara', 'A+', 24.87, 67.03, 4], ['Sample Hamza', 'B+', 24.94, 67.05, 3], ['Sample Ayesha', 'O-', 24.89, 67.07, 2], ['Sample Bilal', 'AB+', 24.83, 67.12, 1]].map(([name, group, lat, lng, donations]) => ({ name, group, lat, lng, donations, demo: true }));
@@ -50,7 +51,7 @@ app.get('/api/events', (req, res) => { res.set({ 'Content-Type': 'text/event-str
 // Public data: no phones, donor locations rounded to about 1 km
 app.get('/api/public', (req, res) => res.json({
   donors: [...db.donors, ...SAMPLE].map(d => ({ demo: d.demo, name: d.demo ? d.name : d.name.split(' ')[0], group: d.group, lat: coarse(d.lat), lng: coarse(d.lng), donations: d.donations, total: d.donations * 100 })).sort((a, b) => b.donations - a.donations),
-  ambulances: [...db.ambulances.filter(a => a.verified), ...UNITS], rewards: REWARDS, hospitals: HOSPITALS, helplines: HELPLINES,
+  ambulances: [...db.ambulances.filter(a => a.verified), ...UNITS], rewards: REWARDS, hospitals: db.hospitals, helplines: HELPLINES,
   needs: [...db.requests.filter(r => r.type === 'blood' && r.status !== 'closed').map(r => ({ id: r.id, group: r.group, hospital: r.hospital, at: r.times[0][1] })), ...NEEDS] }));
 
 app.post('/api/donors', (req, res) => {

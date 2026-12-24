@@ -59,7 +59,14 @@ function Request({ start, data }) {
 }
 function Donate() {
   const [group, setGroup] = useState(''), [pos, setPos] = useState({}), [done, setDone] = useState(!!localStorage.donor);
-  const send = e => { e.preventDefault(); api('donors', { ...Object.fromEntries(new FormData(e.target)), consent: true, group, ...pos }).then(r => { localStorage.donor = r.id; setDone(true); }).catch(say); };
+  useEffect(() => {
+    if (localStorage.donor) api('donors/' + localStorage.donor).catch(() => { localStorage.removeItem('donor'); setDone(false); });
+  }, []);
+  const send = e => {
+    e.preventDefault();
+    if (!group) return say('Pick a blood group');
+    api('donors', { ...Object.fromEntries(new FormData(e.target)), consent: true, group, ...pos }).then(r => { localStorage.donor = r.id; setDone(true); }).catch(say);
+  };
   if (done) return <article><h3>You are on the donor list</h3><p>The medical team will contact you when your blood matches.</p></article>;
   return <form onSubmit={send}><Drops value={group} set={setGroup} /><Field name="name" placeholder="Name" /><Field name="phone" type="tel" placeholder="Phone" /><Where pos={pos} set={setPos} />
     <label><input type="checkbox" required /> The medical team may contact me. My first name and rough area can be shown.</label><button>Join as donor</button></form>;
