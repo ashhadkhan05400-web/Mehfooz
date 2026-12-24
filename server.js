@@ -104,4 +104,8 @@ app.post('/api/voice', async (req, res) => {
     res.json(JSON.parse((await out.json()).candidates[0].content.parts[0].text));
   } catch { res.status(502).json({ error: 'Voice note failed. Type the details.' }); }
 });
-app.listen(process.env.PORT || 3000, () => console.log('Open http://localhost:3000'));
+if (!process.env.VERCEL) {
+  app.listen(process.env.PORT || 3000, () => console.log('Open http://localhost:3000'));
+}
+
+export default app;
